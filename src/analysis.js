@@ -22,6 +22,7 @@ export class Analysis {
     this.report = null; this.explanation = null; this.selected = null;
     this.preview = null; this.optionIndex = 0; this.allArrows = false;
     this.controller = null; this.runId = 0;
+    this.modelController = null; this.busy = false;
     $('analysis-settings').innerHTML = `
       <div class="card-heading"><h2>Analyze game</h2><span class="result">Stockfish + optional AI</span></div>
       <fieldset id="review-fields"><div class="settings-row">
@@ -31,9 +32,16 @@ export class Analysis {
       <label for="provider">Explanation provider</label><select id="provider"><option value="engine">Stockfish engine only · no model needed</option><option value="ollama">Ollama</option><option value="llamacpp">llama.cpp</option><option value="vllm">vLLM</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select>
       <div id="model-fields" hidden>
         <div id="server-field"><label for="model-url">Local server URL</label><input id="model-url" type="url" placeholder="http://127.0.0.1:11434/v1" autocomplete="off" /></div>
-        <label for="model-name">Model name</label><input id="model-name" placeholder="Exact model name from your provider" autocomplete="off" spellcheck="false" />
         <label for="model-key">API key <span id="key-note">(optional for local servers)</span></label><input id="model-key" type="password" autocomplete="off" spellcheck="false" placeholder="Kept only until this page is closed" />
         <p class="privacy">Keys are not saved. You can also set hosted API keys in .env.local.</p>
+        <div id="openai-models" hidden>
+          <button type="button" class="secondary" id="load-models">Validate API key</button>
+          <p class="settings-note" id="model-status" role="status" aria-live="polite"></p>
+          <div id="model-list-field" hidden><label for="model-list">Model</label><select id="model-list" aria-describedby="model-list-note"></select>
+            <p id="model-list-note" class="settings-note">OpenAI lists model IDs without compatibility details. Choose a text model that supports structured output. Project restrictions can still block analysis.</p>
+          </div>
+        </div>
+        <div id="model-name-field"><label for="model-name">Model name</label><input id="model-name" placeholder="Exact model name from your provider" autocomplete="off" spellcheck="false" /></div>
       </div></fieldset>
       <p id="analysis-privacy" class="settings-note"></p>
       <div class="import-actions"><button class="primary" id="analyze">Analyze full game <span>→</span></button><button class="secondary" id="cancel-analysis" hidden>Cancel</button></div>
@@ -47,10 +55,17 @@ export class Analysis {
       if (!$('review-quality').value) $('review-quality').value = 'standard';
     } catch { /* The viewer also works when browser storage is unavailable. */ }
     $('provider').onchange = () => {
+      this.clearModelLookup();
       $('model-key').value = ''; // Never carry a hosted key to another provider.
       $('model-name').value = '';
       $('model-url').value = DEFAULT_URLS[$('provider').value] || '';
       this.updateProvider();
+    };
+    $('model-key').oninput = () => this.clearModelLookup();
+    $('load-models').onclick = () => this.loadModels();
+    $('model-list').onchange = () => {
+      $('model-name').value = $('model-list').value;
+      this.updateAnalyzeButton();
     };
     $('analyze').onclick = () => this.analyze();
     $('cancel-analysis').onclick = () => this.controller?.abort();
@@ -62,11 +77,80 @@ export class Analysis {
     const local = provider in DEFAULT_URLS;
     $('model-fields').hidden = provider === 'engine';
     $('server-field').hidden = !local;
+    $('openai-models').hidden = provider !== 'openai';
+    $('model-name-field').hidden = provider === 'openai';
     if (local && !$('model-url').value) $('model-url').value = DEFAULT_URLS[provider];
     $('key-note').textContent = local ? '(optional for local servers)' : '(or use .env.local)';
     $('analysis-privacy').textContent = provider === 'engine' ? ''
       : local ? 'Game moves and engine findings go to your local model server. Use a model with enough context for a full game.'
         : `Game moves and engine findings will be sent to ${provider === 'openai' ? 'OpenAI' : 'Anthropic'} when you analyze. API usage may incur charges.`;
+    this.updateAnalyzeButton();
+  }
+
+  updateAnalyzeButton() {
+    const needsModel = $('provider').value === 'openai'
+      && ($('model-list-field').hidden || !$('model-list').value);
+    $('analyze').disabled = this.busy || this.modelController !== null || needsModel;
+  }
+
+  clearModelLookup() {
+    this.modelController?.abort(); this.modelController = null;
+    if (!$('model-list-field').hidden) $('model-name').value = '';
+    $('model-list').replaceChildren();
+    $('model-list-field').hidden = true;
+    $('model-name-field').hidden = $('provider').value === 'openai';
+    $('model-status').textContent = '';
+    $('load-models').disabled = false;
+    $('load-models').textContent = 'Validate API key';
+    this.updateAnalyzeButton();
+  }
+
+  async loadModels() {
+    const selected = $('model-name').value;
+    this.clearModelLookup();
+    $('model-name').value = selected;
+    const controller = new AbortController();
+    this.modelController = controller;
+    $('load-models').disabled = true;
+    $('analyze').disabled = true;
+    $('load-models').textContent = 'Validating…';
+    $('model-status').textContent = 'Checking your key and loading models…';
+    try {
+      const response = await fetch('/api/openai/models', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: $('model-key').value }), signal: controller.signal,
+      });
+      let data;
+      try { data = await response.json(); } catch { throw new Error('Could not load models. Restart the local app and try again.'); }
+      if (controller !== this.modelController) return;
+      if (!response.ok) throw new Error(data.error || 'Could not load OpenAI models.');
+      if (!Array.isArray(data.models) || !data.models.every((id) => typeof id === 'string')) throw new Error('The server returned an invalid model list.');
+      if (!data.models.length) {
+        $('model-status').textContent = 'Key accepted, but no current models are available. Check your project’s model access, then validate again.';
+        return;
+      }
+      const placeholder = element('option', 'Choose a model'); placeholder.value = '';
+      $('model-list').append(placeholder);
+      for (const id of data.models) {
+        const option = element('option', id); option.value = id;
+        $('model-list').append(option);
+      }
+      $('model-list').value = data.models.includes(selected) ? selected : '';
+      $('model-name').value = $('model-list').value;
+      $('model-list-field').hidden = false;
+      $('model-name-field').hidden = true;
+      $('model-status').textContent = 'Key accepted. Choose a model below.';
+      $('model-list').focus();
+    } catch (error) {
+      if (controller === this.modelController) $('model-status').textContent = error.message;
+    } finally {
+      if (controller === this.modelController) {
+        this.modelController = null;
+        $('load-models').disabled = false;
+        $('load-models').textContent = $('model-list-field').hidden ? 'Validate API key' : 'Recheck API key';
+        this.updateAnalyzeButton();
+      }
+    }
   }
 
   reset() {
@@ -80,15 +164,21 @@ export class Analysis {
   }
 
   setBusy(busy) {
+    this.busy = busy;
     $('review-fields').disabled = busy;
-    $('analyze').disabled = busy;
+    this.updateAnalyzeButton();
     $('cancel-analysis').hidden = !busy;
     $('analysis-progress').hidden = !busy;
   }
 
   async analyze() {
-    const settings = { provider: $('provider').value, model: $('model-name').value.trim(), baseUrl: $('model-url').value.trim(), apiKey: $('model-key').value };
+    const provider = $('provider').value;
+    const settings = { provider, model: provider === 'openai' ? $('model-list').value : $('model-name').value.trim(), baseUrl: $('model-url').value.trim(), apiKey: $('model-key').value };
     $('analysis-error').hidden = true;
+    if (provider === 'openai' && ($('model-list-field').hidden || !settings.model || this.modelController)) {
+      $('analysis-error').textContent = 'Validate your API key and choose a model before analyzing.';
+      $('analysis-error').hidden = false; return;
+    }
     if (settings.provider !== 'engine' && !settings.model) {
       $('analysis-error').textContent = 'Enter the exact model name before analyzing.'; $('analysis-error').hidden = false; return;
     }

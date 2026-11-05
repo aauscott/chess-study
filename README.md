@@ -64,11 +64,15 @@ Provider references: [Ollama OpenAI compatibility](https://docs.ollama.com/api/o
 
 ### OpenAI or Anthropic
 
-Select the provider, enter an exact model ID available to your API account, and enter your API key. Use a model that supports the provider's structured JSON output. The app uses the [OpenAI Responses API with Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses) or [Anthropic Messages with structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs).
+Select the provider and enter your API key. For OpenAI, click **Validate API key** to authenticate and reveal the model dropdown using [OpenAI's List models endpoint](https://developers.openai.com/api/reference/resources/models/methods/list). This sends only the key, with no game data or generation request. It also works with `OPENAI_API_KEY` in `.env.local`. Restricted keys need **List models (Read)** permission; generation requires separate permissions.
+
+The list contains all returned model IDs except models whose shutdown date has passed. OpenAI does not include endpoint or structured-output capabilities in that response, and listing a model does not guarantee that project policies allow generation with it. Choose a text model supporting structured output. OpenAI analysis requires a successful key check and a selection from the dropdown. If validation fails or no models are returned, the dropdown stays hidden. Changing the key or provider clears the loaded list and requires validation again; the list is held only in page memory. For Anthropic and local providers, enter the exact model ID manually.
+
+The app uses the [OpenAI Responses API with Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses) or [Anthropic Messages with structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs).
 
 Alternatively, copy `.env.example` to `.env.local`, add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, and restart the app. Never put secrets in variables prefixed with `VITE_`, which are exposed to the frontend.
 
-Keys entered in the UI remain in page memory and are sent to the local backend only when starting analysis. Keys are not written to browser storage, logs, or exported reports. Switching providers clears the key field. Only non-secret preferences (provider, model, local URL, search time) are saved in browser storage. Environment keys stay on the backend. Hosted keys are sent only to that provider's fixed official endpoint; redirects are rejected. OpenAI requests set `store: false`.
+Keys entered in the UI remain in page memory and are sent to the local backend only when starting analysis or explicitly loading OpenAI models. Keys are not written to browser storage, logs, or exported reports. Switching providers clears the key field. Only non-secret preferences (provider, model, local URL, search time) are saved in browser storage. Environment keys stay on the backend. Hosted keys are sent only to that provider's fixed official endpoint; redirects are rejected. OpenAI requests set `store: false`.
 
 Hosted analysis sends game moves and engine findings to the selected provider and can incur API charges. Imported games otherwise stay local. Model prose can still contain mistakes even when the underlying engine moves are legal.
 

@@ -1,10 +1,13 @@
 import { reviewGame } from './review.js';
 import { providerConfig, explainGame } from './providers.js';
+import { listOpenAIModels } from './models.js';
 
-export function analysisMiddleware() {
+export function analysisMiddleware({ fetcher = fetch } = {}) {
   let busy = false;
   return async (req, res, next) => {
-    if (req.url?.split('?')[0] !== '/api/analyze') return next();
+    const path = req.url?.split('?')[0];
+    if (!['/api/analyze', '/api/openai/models'].includes(path)) return next();
+    const modelLookup = path === '/api/openai/models';
     res.setHeader('Cache-Control', 'no-store');
     const reject = (status, message) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: message })); };
     // The app is local-only. Reject cross-origin browser requests before reading keys.
@@ -14,7 +17,7 @@ export function analysisMiddleware() {
       || req.headers['sec-fetch-site'] === 'cross-site') return reject(403, 'Use the app from its local address.');
     if (req.method !== 'POST') return reject(405, 'Use POST.');
     if (!req.headers['content-type']?.startsWith('application/json')) return reject(415, 'Use JSON.');
-    if (busy) return reject(409, 'A review is already running. Wait for it to finish or cancel it.');
+    if (!modelLookup && busy) return reject(409, 'A review is already running. Wait for it to finish or cancel it.');
     const controller = new AbortController();
     res.on('close', () => { if (!res.writableEnded) controller.abort(); });
     const send = (type, data) => { if (!res.destroyed) res.write(JSON.stringify({ type, ...data }) + '\n'); };
@@ -23,10 +26,17 @@ export function analysisMiddleware() {
       let body = '';
       for await (const chunk of req) {
         body += chunk;
-        if (Buffer.byteLength(body) > 1_100_000) return reject(413, 'The request is too large.');
+        if (Buffer.byteLength(body) > (modelLookup ? 8192 : 1_100_000)) return reject(413, 'The request is too large.');
       }
       let input;
       try { input = JSON.parse(body); } catch { return reject(400, 'Invalid JSON.'); }
+      if (modelLookup) {
+        if (!input || typeof input !== 'object' || Array.isArray(input)) return reject(400, 'Include an API key or use .env.local.');
+        const models = await listOpenAIModels(input.apiKey, controller.signal, fetcher);
+        res.writeHead(200, { 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff' });
+        res.end(JSON.stringify({ models }));
+        return;
+      }
       if (!input || typeof input.pgn !== 'string' || input.pgn.length > 1_000_000) return reject(400, 'Include a valid PGN.');
       const config = input.settings?.provider && input.settings.provider !== 'engine' ? providerConfig(input.settings) : null;
       if (busy) return reject(409, 'A review is already running.');

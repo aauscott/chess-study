@@ -21,6 +21,13 @@ export const EXPLANATION_SCHEMA = {
 };
 
 const localProviders = ['ollama', 'llamacpp', 'vllm'];
+export function hostedApiKey(provider, apiKey = '') {
+  if (typeof apiKey !== 'string' || apiKey.length > 4096) throw new Error('Invalid API key.');
+  const key = apiKey.trim() || process.env[provider === 'openai' ? 'OPENAI_API_KEY' : 'ANTHROPIC_API_KEY'];
+  if (!key) throw new Error(`Enter your ${provider === 'openai' ? 'OpenAI' : 'Anthropic'} API key or set it in .env.local.`);
+  return key;
+}
+
 export function providerConfig(settings) {
   const { provider, model, baseUrl, apiKey = '' } = settings;
   if (![...localProviders, 'openai', 'anthropic'].includes(provider)) throw new Error('Choose a supported model provider.');
@@ -35,8 +42,7 @@ export function providerConfig(settings) {
     if (url.pathname.replace(/\/$/, '') !== '/v1') throw new Error('Use the server’s base URL ending in /v1.');
     return { provider, model: model.trim(), url: url.href.replace(/\/$/, '') + '/chat/completions', key: apiKey };
   }
-  const key = apiKey.trim() || process.env[provider === 'openai' ? 'OPENAI_API_KEY' : 'ANTHROPIC_API_KEY'];
-  if (!key) throw new Error(`Enter your ${provider === 'openai' ? 'OpenAI' : 'Anthropic'} API key or set it in .env.local.`);
+  const key = hostedApiKey(provider, apiKey);
   return { provider, model: model.trim(), key, url: provider === 'openai' ? 'https://api.openai.com/v1/responses' : 'https://api.anthropic.com/v1/messages' };
 }
 
