@@ -222,14 +222,14 @@ export class Analysis {
             this.modelLabel = `${event.provider} · ${event.model}`;
             this.renderResults();
           } else if (event.type === 'warning') {
-            $('analysis-error').textContent = event.message + ' Your engine review is ready below the board.';
+            $('analysis-error').textContent = event.message + ' Your engine review is ready.';
             $('analysis-error').hidden = false;
           } else if (event.type === 'error') throw new Error(event.message);
           else if (event.type === 'done') finished = true;
         }
       }
       if (!finished) throw new Error('The review connection ended early. Please try again.');
-      $('analysis-status').textContent = 'Review ready below the board.';
+      $('analysis-status').textContent = 'Review ready.';
     } catch (error) {
       if (id !== this.runId) return;
       if (controller.signal.aborted) $('analysis-status').textContent = this.report ? 'Explanation cancelled. Engine review is available.' : 'Analysis cancelled.';

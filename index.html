@@ -1,13 +1,76 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#254d40" />
-    <title>Chess Study · PGN Viewer</title>
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f3e8">
+  <title>Chess Study · PGN Viewer</title>
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><span id="mark"></span>Chess Study</div>
+    <button class="primary" id="import" data-icon="upload">Import PGN</button>
+  </header>
+  <main>
+    <section class="stage" aria-label="Study board">
+      <div id="board" role="img"></div>
+      <div class="tools">
+        <button id="flip" data-icon="flip" aria-label="Flip board">Flip board</button>
+        <button id="focus" data-icon="expand" aria-label="Focus board" title="Focus board"></button>
+      </div>
+    </section>
+    <section class="info" aria-label="Game details">
+      <div class="match">
+        <h1 id="event"></h1><span id="result"></span>
+        <p id="game-details"></p>
+      </div>
+      <div id="players">
+        <div class="player">
+          <span id="bottom-avatar"></span>
+          <strong id="bottom-player"></strong>
+          <span id="bottom-captures" class="captures"></span>
+        </div>
+        <div class="player">
+          <span id="top-avatar"></span>
+          <strong id="top-player"></strong>
+          <span id="top-captures" class="captures"></span>
+        </div>
+      </div>
+    </section>
+    <section class="score" aria-label="Score sheet">
+      <div class="tabs">
+        <button id="notation" data-icon="list" aria-pressed="true">Moves</button>
+        <button id="analysis" data-icon="graph" aria-pressed="false">Analysis</button>
+      </div>
+      <div id="sheet">
+        <div id="moves" aria-label="Game moves"></div>
+      </div>
+      <div id="analysis-pane" hidden>
+        <section id="analysis-settings" aria-label="Analysis settings"></section>
+        <section id="review-results" aria-label="Game review" hidden></section>
+      </div>
+    </section>
+    <div class="playback">
+      <div class="readout"><span id="game-status" aria-live="polite"></span><span id="position-label" aria-live="polite"></span></div>
+      <input type="range" id="seek" min="0" aria-label="Game position">
+      <div class="transport">
+        <button id="first" data-icon="first" aria-label="Starting position" title="Starting position (Home)"></button>
+        <button id="previous" data-icon="prev" aria-label="Previous move" title="Previous move (←)"></button>
+        <button id="play" data-icon="play" aria-label="Play game" title="Play game"></button>
+        <button id="next" data-icon="next" aria-label="Next move" title="Next move (→)"></button>
+        <button id="last" data-icon="last" aria-label="Last move" title="Last move (End)"></button>
+      </div>
+    </div>
+    <div id="variation-controls" hidden></div>
+  </main>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <div class="card-heading"><h2 id="import-title">Import a game</h2><button id="close" data-icon="close" aria-label="Close"></button></div>
+    <label for="pgn">Paste a game in PGN format or upload a file.</label>
+    <textarea id="pgn" autofocus spellcheck="false" placeholder="1. e4 e5 2. Nf3 d6…"></textarea>
+    <p id="error" class="error" role="alert" hidden></p>
+    <div class="import-actions"><button id="load" class="primary">Load game</button><button class="secondary" id="upload">Upload PGN</button><input type="file" id="file" accept=".pgn,.txt" hidden></div>
+    <button id="example" class="text-button">Load the Opera Game</button>
+  </dialog>
+</body>
 </html>

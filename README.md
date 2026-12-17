@@ -15,19 +15,19 @@ Open the address printed in the terminal, normally http://127.0.0.1:5173. Stop w
 
 ## View a game
 
-- Paste one game's PGN and click **Load game**, or choose **Upload PGN**.
-- Use **← / →** or keyboard arrows for each half-move. Click a move to jump to it.
-- Use **⇤ / ⇥** or Home / End to jump to the beginning or end. **Flip board** changes the viewpoint.
+- Click **Import PGN**. Paste one game’s PGN and click **Load game**, or choose **Upload PGN**.
+- Click a move in the score sheet or drag the slider to jump to a position. Use the left and right arrows for each half-move, or press **Play game** for automatic playback.
+- Use Home / End to jump to the beginning or end. **Flip board** changes the viewpoint. **Focus board** hides the score sheet until you press Escape or exit focus mode.
 - Castling, en passant, promotion, and custom starting FENs are supported. Only the main line is displayed; PGN comments and variations are not shown.
 
-The included example is Morphy's Opera Game. Games and analysis are held in memory and cleared on refresh.
+The viewer opens at 7. Qb3 in Morphy’s Opera Game. Imported games start at the beginning. Games and analysis are held in memory and cleared on refresh.
 
 ## Analyze a game
 
-1. Choose the color you played and a search time in **Analyze game**.
+1. Open **Analysis** and choose the color you played and a search time.
 2. Leave **Stockfish engine only** selected to start immediately, or configure a model provider below.
 3. Click **Analyze full game**. Progress appears while both players' moves are evaluated. You can cancel; loading a different game also cancels and clears the previous review.
-4. The review appears below the board. Click a key moment to show the position **before** that move. You can also inspect any move from the review's dropdown.
+4. The review appears below the settings in **Analysis**. Click a key moment to show the position **before** that move. You can also inspect any move from the review's dropdown.
 5. Alternatives are ranked and color-coded. Select an option to draw its arrow, or enable **Show all option arrows**. **Play this line** lets you step through the engine's continuation and the opponent's replies with the line's controls or keyboard arrows.
 6. **Return to game**, the ordinary game navigation buttons, or clicking an original game move exits the suggested line. The original PGN is never changed.
 7. **Download review JSON** exports the engine report and any model commentary, with no credentials.
@@ -87,7 +87,8 @@ npm run preview
 The Vite server and preview server include a local `/api/analyze` endpoint. A static `dist` deployment alone cannot run analysis: it needs the Node backend and installed Stockfish files. This is a local, single-user app, not an authenticated public service.
 
 - `src/game.js`: PGN parsing and immutable game positions.
-- `src/main.js`: board and original-game navigation.
+- `src/main.js`: board, score sheet, PGN import, and playback.
+- `src/art.js`: custom SVG pieces and control icons.
 - `src/analysis.js`: settings, streamed progress, review UI, arrows, and alternative playback.
 - `server/engine.js`: isolated Stockfish subprocess and UCI communication.
 - `server/review.js`: full-game review, classifications, and legal variation data.
